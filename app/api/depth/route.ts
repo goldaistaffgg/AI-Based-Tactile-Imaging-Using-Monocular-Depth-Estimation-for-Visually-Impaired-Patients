@@ -21,13 +21,12 @@ export async function POST(request: Request) {
       auth: apiToken,
     })
 
-    // Use Depth Anything V2 model for depth estimation
+    // Use Depth Anything V3 model for depth estimation (latest version)
     const output = await replicate.run(
-      "chenxwh/depth-anything-v2:60eb4e1ab53cc09e3c69aff75aa3f295e63f299cd1169d386ab5db66c2d73c47",
+      "david20321/depth-anything-v3-metric-large",
       {
         input: {
           image: image,
-          encoder: "vitl" // Large model for best quality
         }
       }
     )

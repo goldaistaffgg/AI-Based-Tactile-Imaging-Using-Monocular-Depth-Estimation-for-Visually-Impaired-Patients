@@ -7,17 +7,14 @@ import { Box, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type * as THREE from "three"
 
-const ThreeCanvas = dynamic(
-  () => import("./three-canvas").then((mod) => mod.ThreeCanvas),
-  { 
-    ssr: false,
-    loading: () => (
-      <div className="flex items-center justify-center h-full bg-[#1a1a2e]">
-        <div className="text-muted-foreground text-sm">Initializing 3D engine...</div>
-      </div>
-    )
-  }
-)
+const ThreeCanvas = dynamic(() => import("./three-canvas"), { 
+  ssr: false,
+  loading: () => (
+    <div className="flex items-center justify-center h-full bg-[#1a1a2e]">
+      <div className="text-muted-foreground text-sm">Initializing 3D engine...</div>
+    </div>
+  )
+})
 
 interface ModelViewerProps {
   onMeshReady?: (mesh: THREE.Mesh) => void

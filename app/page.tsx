@@ -9,7 +9,7 @@ import { ControlsPanel } from "@/components/controls-panel"
 import { ProcessingStatus } from "@/components/processing-status"
 
 const ModelViewer = dynamic(
-  () => import("@/components/model-viewer").then((mod) => mod.ModelViewer),
+  () => import("@/components/model-viewer").then((mod) => ({ default: mod.ModelViewer })),
   { 
     ssr: false,
     loading: () => (

@@ -1,6 +1,9 @@
 "use client"
 
-import { Suspense, forwardRef } from "react"
+// This component MUST only be imported dynamically with ssr: false
+// All React Three Fiber imports are isolated here
+
+import { Suspense } from "react"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, Environment, Grid, PerspectiveCamera } from "@react-three/drei"
 import { DepthMesh } from "./depth-mesh"
@@ -70,3 +73,6 @@ export function ThreeCanvas({ cameraKey, onMeshReady }: ThreeCanvasProps) {
     </Canvas>
   )
 }
+
+// Default export for dynamic import compatibility
+export default ThreeCanvas
