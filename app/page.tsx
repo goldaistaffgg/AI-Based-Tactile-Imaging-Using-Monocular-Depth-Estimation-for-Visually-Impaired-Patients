@@ -1,12 +1,24 @@
 "use client"
 
 import { useState, useCallback } from "react"
+import dynamic from "next/dynamic"
 import * as THREE from "three"
 import { Header } from "@/components/header"
 import { ImageUploader } from "@/components/image-uploader"
-import { ModelViewer } from "@/components/model-viewer"
 import { ControlsPanel } from "@/components/controls-panel"
 import { ProcessingStatus } from "@/components/processing-status"
+
+const ModelViewer = dynamic(
+  () => import("@/components/model-viewer").then((mod) => mod.ModelViewer),
+  { 
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center h-full bg-[#1a1a2e] rounded-lg">
+        <div className="text-muted-foreground text-sm">Loading 3D viewer...</div>
+      </div>
+    )
+  }
+)
 import {
   ResizableHandle,
   ResizablePanel,

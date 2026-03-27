@@ -1,60 +1,26 @@
 "use client"
 
-import { Suspense, useRef, useState, useCallback } from "react"
-import { Canvas } from "@react-three/fiber"
-import { OrbitControls, Environment, Grid, PerspectiveCamera } from "@react-three/drei"
-import * as THREE from "three"
-import { DepthMesh } from "./depth-mesh"
+import { useState, useCallback } from "react"
+import dynamic from "next/dynamic"
 import { useConverterStore } from "@/lib/converter-store"
-import { Box, RotateCcw, ZoomIn, ZoomOut } from "lucide-react"
+import { Box, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import type * as THREE from "three"
+
+const ThreeCanvas = dynamic(
+  () => import("./three-canvas").then((mod) => mod.ThreeCanvas),
+  { 
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center h-full bg-[#1a1a2e]">
+        <div className="text-muted-foreground text-sm">Initializing 3D engine...</div>
+      </div>
+    )
+  }
+)
 
 interface ModelViewerProps {
   onMeshReady?: (mesh: THREE.Mesh) => void
-}
-
-function Scene({ onMeshReady }: { onMeshReady?: (mesh: THREE.Mesh) => void }) {
-  return (
-    <>
-      <PerspectiveCamera makeDefault position={[0, 0.5, 1.5]} fov={50} />
-      <OrbitControls 
-        enableDamping 
-        dampingFactor={0.05}
-        minDistance={0.5}
-        maxDistance={5}
-      />
-      
-      <ambientLight intensity={0.4} />
-      <directionalLight 
-        position={[5, 5, 5]} 
-        intensity={1} 
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-      />
-      <directionalLight position={[-5, 3, -5]} intensity={0.3} />
-      
-      <Suspense fallback={null}>
-        <DepthMesh onMeshReady={onMeshReady} />
-      </Suspense>
-      
-      <Grid 
-        position={[0, -0.3, 0]} 
-        args={[10, 10]} 
-        cellSize={0.1} 
-        cellThickness={0.5}
-        cellColor="#444444"
-        sectionSize={0.5}
-        sectionThickness={1}
-        sectionColor="#666666"
-        fadeDistance={5}
-        fadeStrength={1}
-        followCamera={false}
-      />
-      
-      <Environment preset="studio" />
-    </>
-  )
 }
 
 function EmptyState() {
@@ -86,9 +52,6 @@ function LoadingState() {
         <div className="w-16 h-16 rounded-full border-4 border-secondary" />
         <div 
           className="absolute top-0 left-0 w-16 h-16 rounded-full border-4 border-primary border-t-transparent animate-spin"
-          style={{
-            clipPath: `polygon(0 0, 100% 0, 100% ${progress}%, 0 ${progress}%)`
-          }}
         />
       </div>
       <div className="text-center">
@@ -100,7 +63,6 @@ function LoadingState() {
 }
 
 export function ModelViewer({ onMeshReady }: ModelViewerProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const { depthMap, status } = useConverterStore()
   const [cameraKey, setCameraKey] = useState(0)
 
@@ -136,17 +98,7 @@ export function ModelViewer({ onMeshReady }: ModelViewerProps) {
         ) : !hasModel ? (
           <EmptyState />
         ) : (
-          <Canvas
-            key={cameraKey}
-            ref={canvasRef}
-            shadows
-            gl={{ 
-              preserveDrawingBuffer: true,
-              antialias: true 
-            }}
-          >
-            <Scene onMeshReady={onMeshReady} />
-          </Canvas>
+          <ThreeCanvas cameraKey={cameraKey} onMeshReady={onMeshReady} />
         )}
       </div>
       
