@@ -32,7 +32,7 @@ async function loadPipeline(onProgress?: ProgressCallback): Promise<DepthEstimat
     progress_callback: onProgress,
   }).catch((error) => {
     // Fallback to CPU/WASM if WebGPU is not available
-    console.log("WebGPU not available, falling back to WASM")
+    console.log("[v0] WebGPU not available, falling back to WASM:", error)
     return pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", {
       dtype: "q4",
       device: "wasm",
@@ -46,6 +46,45 @@ async function loadPipeline(onProgress?: ProgressCallback): Promise<DepthEstimat
   } finally {
     isLoading = false
   }
+}
+
+// Convert RawImage to data URL using canvas
+function rawImageToDataURL(rawImage: { data: Uint8Array; width: number; height: number; channels: number }): string {
+  const { data, width, height, channels } = rawImage
+  
+  const canvas = document.createElement("canvas")
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext("2d")!
+  const imageData = ctx.createImageData(width, height)
+
+  // Handle different channel counts
+  if (channels === 1) {
+    // Grayscale - expand to RGBA
+    for (let i = 0; i < data.length; i++) {
+      const idx = i * 4
+      imageData.data[idx] = data[i]     // R
+      imageData.data[idx + 1] = data[i] // G
+      imageData.data[idx + 2] = data[i] // B
+      imageData.data[idx + 3] = 255     // A
+    }
+  } else if (channels === 3) {
+    // RGB - add alpha
+    for (let i = 0; i < width * height; i++) {
+      const srcIdx = i * 3
+      const dstIdx = i * 4
+      imageData.data[dstIdx] = data[srcIdx]         // R
+      imageData.data[dstIdx + 1] = data[srcIdx + 1] // G
+      imageData.data[dstIdx + 2] = data[srcIdx + 2] // B
+      imageData.data[dstIdx + 3] = 255              // A
+    }
+  } else if (channels === 4) {
+    // RGBA - direct copy
+    imageData.data.set(data)
+  }
+
+  ctx.putImageData(imageData, 0, 0)
+  return canvas.toDataURL("image/png")
 }
 
 export async function estimateDepth(
@@ -74,11 +113,11 @@ export async function estimateDepth(
 
   onProgress?.({ status: "processing", progress: 80 })
 
-  // The result.depth is a RawImage object with width, height, channels, and data properties
-  const depthImage = result.depth as RawImage
+  // The result.depth is a RawImage-like object with data, width, height, channels
+  const depthImage = result.depth as { data: Uint8Array; width: number; height: number; channels: number }
 
-  // Get the depth map as a data URL directly from the RawImage
-  const depthDataUrl = depthImage.toDataURL()
+  // Convert to data URL using canvas
+  const depthDataUrl = rawImageToDataURL(depthImage)
 
   onProgress?.({ status: "complete", progress: 100 })
 
