@@ -74,46 +74,15 @@ export async function estimateDepth(
 
   onProgress?.({ status: "processing", progress: 80 })
 
-  // Get the depth tensor and convert to image
-  const depthTensor = result.depth
+  // The result.depth is a RawImage object with width, height, channels, and data properties
+  const depthImage = result.depth as RawImage
 
-  // Get dimensions
-  const width = depthTensor.dims[1]
-  const height = depthTensor.dims[0]
-  const depthData = depthTensor.data as Float32Array
-
-  // Find min and max for normalization
-  let min = Infinity
-  let max = -Infinity
-  for (let i = 0; i < depthData.length; i++) {
-    if (depthData[i] < min) min = depthData[i]
-    if (depthData[i] > max) max = depthData[i]
-  }
-
-  // Create canvas and draw depth map
-  const canvas = document.createElement("canvas")
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext("2d")!
-  const imageData = ctx.createImageData(width, height)
-
-  // Normalize and convert to grayscale image
-  const range = max - min || 1
-  for (let i = 0; i < depthData.length; i++) {
-    const normalized = ((depthData[i] - min) / range) * 255
-    const pixel = Math.round(normalized)
-    const idx = i * 4
-    imageData.data[idx] = pixel // R
-    imageData.data[idx + 1] = pixel // G
-    imageData.data[idx + 2] = pixel // B
-    imageData.data[idx + 3] = 255 // A
-  }
-
-  ctx.putImageData(imageData, 0, 0)
+  // Get the depth map as a data URL directly from the RawImage
+  const depthDataUrl = depthImage.toDataURL()
 
   onProgress?.({ status: "complete", progress: 100 })
 
-  return canvas.toDataURL("image/png")
+  return depthDataUrl
 }
 
 export function isModelLoaded(): boolean {
