@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type ProcessingStatus = 'idle' | 'uploading' | 'processing' | 'generating-mesh' | 'complete' | 'error'
+export type ProcessingStatus = 'idle' | 'uploading' | 'loading-model' | 'processing' | 'generating-mesh' | 'complete' | 'error'
 
 interface ConverterState {
   // Image data
@@ -11,6 +11,8 @@ interface ConverterState {
   status: ProcessingStatus
   error: string | null
   progress: number
+  modelLoadProgress: number
+  loadingFile: string | null
   
   // 3D settings
   depthScale: number
@@ -26,6 +28,8 @@ interface ConverterState {
   setStatus: (status: ProcessingStatus) => void
   setError: (error: string | null) => void
   setProgress: (progress: number) => void
+  setModelLoadProgress: (progress: number) => void
+  setLoadingFile: (file: string | null) => void
   setDepthScale: (scale: number) => void
   setMeshResolution: (resolution: number) => void
   setInvertDepth: (invert: boolean) => void
@@ -41,6 +45,8 @@ const initialState = {
   status: 'idle' as ProcessingStatus,
   error: null,
   progress: 0,
+  modelLoadProgress: 0,
+  loadingFile: null,
   depthScale: 30,
   meshResolution: 128,
   invertDepth: false,
@@ -57,6 +63,8 @@ export const useConverterStore = create<ConverterState>((set) => ({
   setStatus: (status) => set({ status }),
   setError: (error) => set({ error }),
   setProgress: (progress) => set({ progress }),
+  setModelLoadProgress: (modelLoadProgress) => set({ modelLoadProgress }),
+  setLoadingFile: (loadingFile) => set({ loadingFile }),
   setDepthScale: (depthScale) => set({ depthScale }),
   setMeshResolution: (meshResolution) => set({ meshResolution }),
   setInvertDepth: (invertDepth) => set({ invertDepth }),

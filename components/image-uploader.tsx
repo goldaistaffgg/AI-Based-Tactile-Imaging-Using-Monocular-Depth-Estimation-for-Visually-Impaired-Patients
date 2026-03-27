@@ -4,6 +4,7 @@ import { useCallback, useState } from "react"
 import { Upload, Image as ImageIcon, X, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useConverterStore } from "@/lib/converter-store"
+import { estimateDepth } from "@/lib/depth-estimator"
 import { cn } from "@/lib/utils"
 
 export function ImageUploader() {
@@ -18,32 +19,37 @@ export function ImageUploader() {
     setStatus, 
     setError,
     setProgress,
+    setModelLoadProgress,
+    setLoadingFile,
     reset 
   } = useConverterStore()
 
   const processImage = useCallback(async (imageDataUrl: string) => {
     setOriginalImage(imageDataUrl)
-    setStatus('processing')
-    setProgress(10)
+    setStatus('loading-model')
+    setProgress(0)
+    setModelLoadProgress(0)
+    setLoadingFile(null)
     setError(null)
 
     try {
-      // Call depth estimation API
-      const response = await fetch('/api/depth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: imageDataUrl }),
+      // Run browser-based depth estimation with transformers.js
+      const depthMapUrl = await estimateDepth(imageDataUrl, (progress) => {
+        if (progress.status === 'loading') {
+          setStatus('loading-model')
+          setModelLoadProgress(progress.progress || 0)
+          if (progress.file) {
+            // Extract just the filename from the path
+            const fileName = progress.file.split('/').pop() || progress.file
+            setLoadingFile(fileName)
+          }
+        } else if (progress.status === 'processing') {
+          setStatus('processing')
+          setProgress(progress.progress || 50)
+        }
       })
 
-      setProgress(50)
-
-      if (!response.ok) {
-        const data = await response.json()
-        throw new Error(data.error || 'Failed to process image')
-      }
-
-      const data = await response.json()
-      setDepthMap(data.depthMap)
+      setDepthMap(depthMapUrl)
       setProgress(100)
       setStatus('generating-mesh')
       
@@ -52,10 +58,11 @@ export function ImageUploader() {
         setStatus('complete')
       }, 500)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
+      console.error('Depth estimation error:', err)
+      setError(err instanceof Error ? err.message : 'An error occurred during depth estimation')
       setStatus('error')
     }
-  }, [setOriginalImage, setDepthMap, setStatus, setError, setProgress])
+  }, [setOriginalImage, setDepthMap, setStatus, setError, setProgress, setModelLoadProgress, setLoadingFile])
 
   const handleFileChange = useCallback((file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -178,7 +185,7 @@ export function ImageUploader() {
           onChange={handleInputChange}
           className="hidden"
           id="image-upload"
-          disabled={status === 'processing'}
+          disabled={status === 'processing' || status === 'loading-model'}
         />
         <label 
           htmlFor="image-upload" 
@@ -204,7 +211,7 @@ export function ImageUploader() {
             </p>
           </div>
 
-          <Button variant="secondary" size="sm" disabled={status === 'processing'}>
+          <Button variant="secondary" size="sm" disabled={status === 'processing' || status === 'loading-model'}>
             Select Image
           </Button>
         </label>
