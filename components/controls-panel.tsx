@@ -8,36 +8,18 @@ import {
   Grid3X3, 
   Layers, 
   FlipVertical,
-  Box,
-  Palette,
-  Sun,
-  Mountain
+  Box
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { useConverterStore, type TextureMode } from "@/lib/converter-store"
+import { useConverterStore } from "@/lib/converter-store"
 import { exportToSTL, estimateSTLSize } from "@/lib/stl-exporter"
 
 interface ControlsPanelProps {
   meshRef: THREE.Mesh | null
 }
-
-const textureModeOptions: { value: TextureMode; label: string; description: string }[] = [
-  { value: "original", label: "Original Photo", description: "Uses your uploaded image" },
-  { value: "depth", label: "Ocean Depth", description: "Blue gradient based on depth" },
-  { value: "heightmap", label: "Elevation Map", description: "Green to snow white gradient" },
-  { value: "terrain", label: "Terrain Colors", description: "Water, grass, mountains, snow" },
-  { value: "thermal", label: "Thermal Vision", description: "Heat map style coloring" },
-]
 
 export function ControlsPanel({ meshRef }: ControlsPanelProps) {
   const {
@@ -48,18 +30,12 @@ export function ControlsPanel({ meshRef }: ControlsPanelProps) {
     showWireframe,
     addBase,
     baseThickness,
-    textureMode,
-    smoothNormals,
-    ambientOcclusion,
     setDepthScale,
     setMeshResolution,
     setInvertDepth,
     setShowWireframe,
     setAddBase,
     setBaseThickness,
-    setTextureMode,
-    setSmoothNormals,
-    setAmbientOcclusion,
   } = useConverterStore()
 
   const isReady = status === 'complete'
@@ -78,39 +54,12 @@ export function ControlsPanel({ meshRef }: ControlsPanelProps) {
         <h3 className="text-sm font-medium text-foreground">Model Settings</h3>
       </div>
 
-      <div className="flex flex-col gap-5 flex-1 overflow-y-auto pr-1">
-        {/* Texture Mode */}
-        <div className="flex flex-col gap-3">
-          <Label className="text-xs flex items-center gap-2">
-            <Palette className="h-3.5 w-3.5 text-muted-foreground" />
-            Texture Style
-          </Label>
-          <Select
-            value={textureMode}
-            onValueChange={(value) => setTextureMode(value as TextureMode)}
-            disabled={!isReady}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select texture style" />
-            </SelectTrigger>
-            <SelectContent>
-              {textureModeOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  <div className="flex flex-col">
-                    <span>{option.label}</span>
-                    <span className="text-xs text-muted-foreground">{option.description}</span>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
+      <div className="flex flex-col gap-5 flex-1">
         {/* Depth Scale */}
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <Label className="text-xs flex items-center gap-2">
-              <Mountain className="h-3.5 w-3.5 text-muted-foreground" />
+              <Layers className="h-3.5 w-3.5 text-muted-foreground" />
               Depth Scale
             </Label>
             <span className="text-xs text-muted-foreground font-mono">{depthScale}%</span>
@@ -145,32 +94,6 @@ export function ControlsPanel({ meshRef }: ControlsPanelProps) {
           <p className="text-xs text-muted-foreground">
             Higher = more detail, larger file
           </p>
-        </div>
-
-        {/* Smooth Normals */}
-        <div className="flex items-center justify-between py-1">
-          <Label className="text-xs flex items-center gap-2">
-            <Sun className="h-3.5 w-3.5 text-muted-foreground" />
-            Enhanced Lighting
-          </Label>
-          <Switch
-            checked={smoothNormals}
-            onCheckedChange={setSmoothNormals}
-            disabled={!isReady}
-          />
-        </div>
-
-        {/* Ambient Occlusion */}
-        <div className="flex items-center justify-between py-1">
-          <Label className="text-xs flex items-center gap-2">
-            <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-            Ambient Occlusion
-          </Label>
-          <Switch
-            checked={ambientOcclusion}
-            onCheckedChange={setAmbientOcclusion}
-            disabled={!isReady}
-          />
         </div>
 
         {/* Invert Depth */}

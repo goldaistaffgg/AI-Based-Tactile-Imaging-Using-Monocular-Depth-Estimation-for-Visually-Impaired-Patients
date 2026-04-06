@@ -25,9 +25,9 @@ async function loadPipeline(onProgress?: ProgressCallback): Promise<DepthEstimat
 
   isLoading = true
 
-  // Use WASM with higher quality model for better accuracy
+  // Use WASM for maximum browser compatibility
   loadPromise = pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", {
-    dtype: "fp32", // Full precision for better depth accuracy
+    dtype: "q4",
     device: "wasm",
     progress_callback: onProgress,
   }) as Promise<DepthEstimationPipeline>
