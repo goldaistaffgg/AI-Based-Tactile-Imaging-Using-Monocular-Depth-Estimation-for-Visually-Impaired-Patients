@@ -2,6 +2,8 @@ import { create } from 'zustand'
 
 export type ProcessingStatus = 'idle' | 'uploading' | 'loading-model' | 'processing' | 'generating-mesh' | 'complete' | 'error'
 
+export type TextureMode = 'original' | 'depth' | 'heightmap' | 'terrain' | 'thermal'
+
 interface ConverterState {
   // Image data
   originalImage: string | null
@@ -21,6 +23,9 @@ interface ConverterState {
   showWireframe: boolean
   addBase: boolean
   baseThickness: number
+  textureMode: TextureMode
+  smoothNormals: boolean
+  ambientOcclusion: boolean
   
   // Actions
   setOriginalImage: (image: string | null) => void
@@ -36,6 +41,9 @@ interface ConverterState {
   setShowWireframe: (show: boolean) => void
   setAddBase: (add: boolean) => void
   setBaseThickness: (thickness: number) => void
+  setTextureMode: (mode: TextureMode) => void
+  setSmoothNormals: (smooth: boolean) => void
+  setAmbientOcclusion: (ao: boolean) => void
   reset: () => void
 }
 
@@ -53,6 +61,9 @@ const initialState = {
   showWireframe: false,
   addBase: true,
   baseThickness: 2,
+  textureMode: 'original' as TextureMode,
+  smoothNormals: true,
+  ambientOcclusion: true,
 }
 
 export const useConverterStore = create<ConverterState>((set) => ({
@@ -71,5 +82,8 @@ export const useConverterStore = create<ConverterState>((set) => ({
   setShowWireframe: (showWireframe) => set({ showWireframe }),
   setAddBase: (addBase) => set({ addBase }),
   setBaseThickness: (baseThickness) => set({ baseThickness }),
+  setTextureMode: (textureMode) => set({ textureMode }),
+  setSmoothNormals: (smoothNormals) => set({ smoothNormals }),
+  setAmbientOcclusion: (ambientOcclusion) => set({ ambientOcclusion }),
   reset: () => set(initialState),
 }))

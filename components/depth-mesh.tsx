@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
 import { useConverterStore } from "@/lib/converter-store"
+import { generateDepthTexture, generateNormalMap, generateAOMap } from "@/lib/texture-generator"
 
 interface DepthMeshProps {
   onMeshReady?: (mesh: THREE.Mesh) => void
@@ -11,7 +12,9 @@ interface DepthMeshProps {
 export function DepthMesh({ onMeshReady }: DepthMeshProps) {
   const meshRef = useRef<THREE.Mesh>(null)
   const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null)
-  const [texture, setTexture] = useState<THREE.Texture | null>(null)
+  const [colorTexture, setColorTexture] = useState<THREE.Texture | null>(null)
+  const [normalMap, setNormalMap] = useState<THREE.Texture | null>(null)
+  const [aoMap, setAoMap] = useState<THREE.Texture | null>(null)
   
   const { 
     originalImage, 
@@ -21,20 +24,80 @@ export function DepthMesh({ onMeshReady }: DepthMeshProps) {
     invertDepth,
     showWireframe,
     addBase,
-    baseThickness
+    baseThickness,
+    textureMode,
+    smoothNormals,
+    ambientOcclusion
   } = useConverterStore()
 
-  // Load textures
+  // Load and generate textures based on mode
   useEffect(() => {
-    if (!originalImage) return
+    if (!originalImage || !depthMap) return
     
     const loader = new THREE.TextureLoader()
     loader.setCrossOrigin("anonymous")
-    loader.load(originalImage, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace
-      setTexture(tex)
-    })
-  }, [originalImage])
+
+    const loadTextures = async () => {
+      try {
+        // Generate color texture based on mode
+        if (textureMode === "original") {
+          // Use original image as texture
+          loader.load(originalImage, (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace
+            tex.wrapS = THREE.ClampToEdgeWrapping
+            tex.wrapT = THREE.ClampToEdgeWrapping
+            tex.minFilter = THREE.LinearMipMapLinearFilter
+            tex.magFilter = THREE.LinearFilter
+            setColorTexture(tex)
+          })
+        } else {
+          // Generate depth-based texture
+          const colorDataUrl = await generateDepthTexture(
+            depthMap,
+            textureMode,
+            512,
+            512
+          )
+          loader.load(colorDataUrl, (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace
+            tex.wrapS = THREE.ClampToEdgeWrapping
+            tex.wrapT = THREE.ClampToEdgeWrapping
+            tex.minFilter = THREE.LinearMipMapLinearFilter
+            tex.magFilter = THREE.LinearFilter
+            setColorTexture(tex)
+          })
+        }
+
+        // Generate normal map for better lighting
+        if (smoothNormals) {
+          const normalDataUrl = await generateNormalMap(depthMap, 512, 512, 2.0)
+          loader.load(normalDataUrl, (tex) => {
+            tex.wrapS = THREE.ClampToEdgeWrapping
+            tex.wrapT = THREE.ClampToEdgeWrapping
+            setNormalMap(tex)
+          })
+        } else {
+          setNormalMap(null)
+        }
+
+        // Generate AO map
+        if (ambientOcclusion) {
+          const aoDataUrl = await generateAOMap(depthMap, 256, 256, 4, 1.5)
+          loader.load(aoDataUrl, (tex) => {
+            tex.wrapS = THREE.ClampToEdgeWrapping
+            tex.wrapT = THREE.ClampToEdgeWrapping
+            setAoMap(tex)
+          })
+        } else {
+          setAoMap(null)
+        }
+      } catch (error) {
+        console.error("Error loading textures:", error)
+      }
+    }
+
+    loadTextures()
+  }, [originalImage, depthMap, textureMode, smoothNormals, ambientOcclusion])
 
   // Generate geometry from depth map
   useEffect(() => {
@@ -46,7 +109,6 @@ export function DepthMesh({ onMeshReady }: DepthMeshProps) {
     const img = new Image()
     img.crossOrigin = "anonymous"
     img.onload = () => {
-      // Create canvas to read depth values
       const canvas = document.createElement("canvas")
       const ctx = canvas.getContext("2d")
       if (!ctx) return
@@ -72,15 +134,51 @@ export function DepthMesh({ onMeshReady }: DepthMeshProps) {
       
       const scale = depthScale / 100
 
-      // Generate vertices from depth map
+      // Store depth values for smoothing
+      const depthValues: number[][] = []
+      
+      // First pass: read depth values
       for (let y = 0; y < resolution; y++) {
+        depthValues[y] = []
         for (let x = 0; x < resolution; x++) {
           const idx = (y * resolution + x) * 4
           let depth = data[idx] / 255
-
           if (invertDepth) {
             depth = 1 - depth
           }
+          depthValues[y][x] = depth
+        }
+      }
+
+      // Apply Gaussian smoothing to depth values for smoother mesh
+      const smoothedDepth: number[][] = []
+      const smoothRadius = 1
+      
+      for (let y = 0; y < resolution; y++) {
+        smoothedDepth[y] = []
+        for (let x = 0; x < resolution; x++) {
+          let sum = 0
+          let weight = 0
+          
+          for (let dy = -smoothRadius; dy <= smoothRadius; dy++) {
+            for (let dx = -smoothRadius; dx <= smoothRadius; dx++) {
+              const ny = Math.max(0, Math.min(resolution - 1, y + dy))
+              const nx = Math.max(0, Math.min(resolution - 1, x + dx))
+              const dist = Math.sqrt(dx * dx + dy * dy)
+              const w = Math.exp(-(dist * dist) / (2 * smoothRadius * smoothRadius))
+              sum += depthValues[ny][nx] * w
+              weight += w
+            }
+          }
+          
+          smoothedDepth[y][x] = sum / weight
+        }
+      }
+
+      // Generate vertices using smoothed depth
+      for (let y = 0; y < resolution; y++) {
+        for (let x = 0; x < resolution; x++) {
+          const depth = smoothedDepth[y][x]
 
           const px = (x / (resolution - 1) - 0.5) * width
           const py = (0.5 - y / (resolution - 1)) * height
@@ -183,6 +281,10 @@ export function DepthMesh({ onMeshReady }: DepthMeshProps) {
 
       geom.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3))
       geom.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
+      
+      // Add UV2 for AO map
+      geom.setAttribute("uv2", new THREE.Float32BufferAttribute(uvs, 2))
+      
       geom.setIndex(indices)
       geom.computeVertexNormals()
 
@@ -199,19 +301,31 @@ export function DepthMesh({ onMeshReady }: DepthMeshProps) {
   }, [geometry, onMeshReady])
 
   const material = useMemo(() => {
-    if (!texture) {
-      return new THREE.MeshStandardMaterial({ 
-        color: 0x888888,
-        wireframe: showWireframe,
-        side: THREE.DoubleSide 
-      })
-    }
-    return new THREE.MeshStandardMaterial({ 
-      map: texture,
+    const matOptions: THREE.MeshStandardMaterialParameters = {
       wireframe: showWireframe,
-      side: THREE.DoubleSide 
-    })
-  }, [texture, showWireframe])
+      side: THREE.DoubleSide,
+      roughness: 0.7,
+      metalness: 0.1,
+    }
+    
+    if (colorTexture) {
+      matOptions.map = colorTexture
+    } else {
+      matOptions.color = 0x888888
+    }
+    
+    if (normalMap) {
+      matOptions.normalMap = normalMap
+      matOptions.normalScale = new THREE.Vector2(0.5, 0.5)
+    }
+    
+    if (aoMap) {
+      matOptions.aoMap = aoMap
+      matOptions.aoMapIntensity = 0.8
+    }
+    
+    return new THREE.MeshStandardMaterial(matOptions)
+  }, [colorTexture, normalMap, aoMap, showWireframe])
 
   if (!geometry) return null
 
